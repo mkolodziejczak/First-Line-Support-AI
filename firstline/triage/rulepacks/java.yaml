@@ -1,0 +1,51 @@
+# JVM stack traces (Java, Kotlin, Scala). Trace state machine ported from
+# fluent-plugin-detect-exceptions (Copyright 2016 Google Inc., Apache License 2.0).
+# The same "at …" machine also serves Node/TypeScript (node.yaml: trace_from: java).
+language: java
+
+trace:
+  - [[start, java_start], '(?:Exception|Error|Throwable|V8 errors stack trace)(?::|\s*$)', java_after]
+  - [java_after, '^[\t ]*nested exception is:[\t ]*', java_start]
+  - [java_after, '^[\r\n]*$', java_after]
+  - [[java_after, java], '^[\t ]+(?:eval )?at ', java]
+  - [[java_after, java], '^[\t ]+--- End of inner exception stack trace ---$', java]
+  - [[java_after, java], '^--- End of stack trace from previous location where exception was thrown ---$', java]
+  - [[java_after, java], '^[\t ]*(?:Caused by|Suppressed):', java_after]
+  - [[java_after, java], '^[\t ]*\.\.\. \d+ (?:more|common frames omitted)', java]
+  # Node prints a blank line and its version after an uncaught error
+  - [java, '^\s*$', java_tail]
+  - [java_tail, '^Node\.js v\d', start]
+
+exception:
+  pick: last                      # the last "Caused by:" is the root cause
+  patterns:
+    - '^(?:Exception in thread "[^"]*" )?(?:\s*Caused by: )?(?P<type>(?:[a-zA-Z_$][\w$]*\.)*[A-Z][\w$]*(?:Exception|Error|Throwable|Failure|Fault))(?:: (?P<message>.*))?$'
+
+frames:
+  pick: first                     # innermost frame of the root cause comes first after it
+  after_exception: true
+  patterns:
+    - '^\s*at (?P<func>[\w$.<>/]+)\((?P<file>[\w$]+\.(?:java|kt|scala|groovy|clj)):(?P<line>\d+)\)'
+library_frames: ['^java\.', '^javax\.', '^jakarta\.', '^jdk\.', '^sun\.', '^com\.sun\.', '^kotlin\.', '^kotlinx\.', '^scala\.',
+                 '^org\.springframework\.', '^org\.apache\.', '^org\.hibernate\.', '^io\.netty\.', '^reactor\.', '^io\.grpc\.',
+                 '^com\.fasterxml\.', '^com\.zaxxer\.', '^org\.eclipse\.', '^io\.undertow\.', '^okhttp3\.', '^feign\.']
+
+kinds:
+  infra:
+    types: [ConnectException, SocketTimeoutException, UnknownHostException, SocketException, NoRouteToHostException,
+            SSLHandshakeException, SSLException, OutOfMemoryError, CannotGetJdbcConnectionException, JDBCConnectionException,
+            CommunicationsException, SQLTransientConnectionException, ResourceAccessException, TimeoutException,
+            ReadTimeoutException, ConnectTimeoutException, WebClientRequestException, RedisConnectionFailureException,
+            ServiceUnavailableException, RetryableException, ClosedChannelException, AccessDeniedException,
+            'StatusRuntimeException', '.*Timeout(Exception)?']
+    messages: ['Connection refused', 'Connection reset', 'No space left on device', 'Too many open files', 'UNAVAILABLE',
+               'DEADLINE_EXCEEDED', 'Java heap space', 'GC overhead limit exceeded', 'Metaspace']
+  code:
+    types: [NullPointerException, ArrayIndexOutOfBoundsException, IndexOutOfBoundsException, StringIndexOutOfBoundsException,
+            ClassCastException, IllegalArgumentException, IllegalStateException, NumberFormatException, ArithmeticException,
+            UnsupportedOperationException, ConcurrentModificationException, NoSuchElementException, StackOverflowError,
+            DateTimeParseException, JsonParseException, MismatchedInputException, InvalidFormatException,
+            LazyInitializationException, KotlinNullPointerException, UninitializedPropertyAccessException, MatchError,
+            NoSuchMethodError, NoSuchFieldError, AbstractMethodError, IncompatibleClassChangeError, AssertionError,
+            DataIntegrityViolationException, ConstraintViolationException, BadSqlGrammarException, NonUniqueResultException,
+            EmptyResultDataAccessException, HttpMessageNotReadableException]

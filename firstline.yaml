@@ -1,0 +1,86 @@
+# firstline — first-line support AI.
+# Relative paths resolve against this file's directory.
+
+workspace: workspace
+
+# The coding-agent CLI every agent runs on: the triage judge, the fixer and the inbox chat.
+# claude | codex | copilot (or pi / a custom one from providers.yaml). All three get the same
+# tools and the same limits; `firstline doctor` checks that on your machine.
+# A section below can name its own (`fixer: {provider: codex}`) to mix them.
+agent: claude
+
+server:
+  host: 127.0.0.1
+  port: 8420
+
+triage:
+  # The judge is asked only about new log templates that the rules and the local model
+  # cannot settle. cli = a coding-agent CLI on your subscription (no API key needed).
+  judge:
+    type: cli            # cli | systemone | none
+    # provider: codex    # default: `agent` above
+    # Tiers pick each CLI's own model: fast = haiku / gpt-6-luna / Copilot Auto (efficiency),
+    # strong = sonnet / gpt-6.1-sol / Copilot Auto (intelligence). A model name works too.
+    model: fast
+    same_issue_model: strong   # "is this the same issue as ticket #N?" (rare, harder)
+    batch_size: 12
+    max_wait_s: 4
+  # Later, a SystemOne decision model (Jev, Decision-1, or a self-hosted decider):
+  #   type: systemone
+  #   url: https://.../v1/systemone
+  #   model: jev-1.13
+  #   api_key_env: TYPESAFE_API_KEY
+  model:
+    min_samples: 25      # labels seen before the local model settles anything itself
+    confidence: 0.9
+
+fixer:
+  # provider: codex      # default: `agent` above; per-project override below
+  model: ""              # "" = the CLI's default model; or fast / strong / a model name
+  max_concurrent: 1      # sessions at once (subscription usage limits are shared with you)
+  auto_fix: true         # errors go to the fixer automatically
+  investigate_infra: true  # infra errors too: the fixer reads the code and decides whether a change helps
+  timeout_min: 45
+
+github:
+  token_env: GITHUB_TOKEN   # fine-grained token: contents + pull requests (read/write) on the repos
+  push: true
+  draft: false
+
+# Simulated traffic against two sample apps with real bugs. Turn off for real use.
+demo:
+  enabled: true
+  rate: 3
+
+projects:
+  - id: sample-shop
+    name: Sample Shop
+    repo: workspace/demo-repos/sample-shop     # a local clone, or a GitHub URL
+    base_branch: main
+    description: Python storefront backend (checkout, pricing, shipping, payments).
+    test_command: python -m unittest discover -s tests
+    sources:
+      - type: file
+        path: workspace/demo-logs/sample-shop.log
+      - type: http                              # also accepts POST /api/ingest?project=sample-shop
+
+  - id: inventory-svc
+    name: Inventory Service
+    repo: workspace/demo-repos/inventory-svc
+    base_branch: main
+    description: Python service for stock levels and supplier restock feeds; JSON logs.
+    test_command: python -m unittest discover -s tests
+    sources:
+      - type: file
+        path: workspace/demo-logs/inventory-svc.log
+
+  # A real project:
+  # - id: my-api
+  #   repo: https://github.com/you/my-api.git
+  #   base_branch: main
+  #   test_command: pytest -q
+  #   explored_dir: ../my-api/explored/my-api   # reuse an AIFramework Explore map if you have one
+  #   sources:
+  #     - {type: file, path: /var/log/my-api/*.log}
+  #     - {type: http}
+  #   ignore_patterns: ["healthcheck"]

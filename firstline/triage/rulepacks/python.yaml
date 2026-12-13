@@ -1,0 +1,43 @@
+# Python tracebacks. Trace state machine ported from fluent-plugin-detect-exceptions
+# (Copyright 2016 Google Inc., Apache License 2.0) and extended with 3.11+ caret lines and
+# chained exceptions.
+language: python
+
+# [from_state(s), regex, to_state]. "start" is the idle state; any unmatched line resets to it.
+trace:
+  - [start, '^Traceback \(most recent call last\):\s*$', python]
+  - [[python, python_code], '^[\t ]+File ', python_code]   # (no source line when the file is unavailable)
+  - [python_code, '^[\t ]+\S', python]
+  - [python, '^[\t ]+[~^]+[\s~^]*$', python]
+  - [[python, python_code], '^(?:[^\s.():]+\.)*[^\s.():]+(?::|$)', python_end]
+  - [python_end, '^\s*$', python_end]
+  - [python_end, '^(?:During handling of the above exception|The above exception was the direct cause)', python_chain]
+  - [python_chain, '^\s*$', python_chain]
+  - [python_chain, '^Traceback \(most recent call last\):', python]
+
+exception:
+  pick: last                      # the final line is the exception that escaped
+  patterns:
+    - '^(?P<type>[A-Za-z_][\w.]*)(?:: (?P<message>.*))?$'
+
+frames:
+  pick: last                      # innermost frame is printed last
+  patterns:
+    - '^\s+File "(?P<file>[^"]+)", line (?P<line>\d+), in (?P<func>\S+)'
+library_frames: ['site-packages', 'dist-packages', '[/\\]lib[/\\]python3', '[/\\]Lib[/\\]', '<frozen ', '^<string>$']
+
+kinds:
+  infra:
+    types: [ConnectionError, ConnectionRefusedError, ConnectionResetError, ConnectionAbortedError, BrokenPipeError,
+            TimeoutError, 'socket\.timeout', gaierror, herror, MemoryError, PermissionError, SSLError, SSLCertVerificationError,
+            'asyncio\.TimeoutError', CancelledError, ReadTimeout, ConnectTimeout, ConnectError, PoolTimeout, RemoteDisconnected,
+            MaxRetryError, NewConnectionError, ProtocolError, OperationalError, InterfaceError, EndpointConnectionError,
+            'ClientConnectorError', ServerDisconnectedError, '.*Timeout(Error|Exception)?', '.*Unavailable(Error)?']
+    messages: ['Connection refused', 'Name or service not known', 'Temporary failure in name resolution',
+               'No space left on device', 'Too many open files', 'server closed the connection', 'could not connect to server']
+  code:
+    types: [AttributeError, KeyError, IndexError, TypeError, ValueError, ZeroDivisionError, NameError, UnboundLocalError,
+            AssertionError, NotImplementedError, RecursionError, UnicodeDecodeError, UnicodeEncodeError, UnicodeError,
+            ImportError, ModuleNotFoundError, StopIteration, OverflowError, LookupError, SyntaxError, IndentationError,
+            JSONDecodeError, FloatingPointError, DoesNotExist, MultipleObjectsReturned, IntegrityError, ProgrammingError,
+            DataError, NoResultFound, MultipleResultsFound, DetachedInstanceError, KeyboardInterrupt]

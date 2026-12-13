@@ -1,0 +1,41 @@
+# Go panics and fatal errors. Trace state machine ported from fluent-plugin-detect-exceptions
+# (Copyright 2016 Google Inc., Apache License 2.0), extended with fatal errors, nested
+# panics and the trailing exit status.
+language: go
+
+trace:
+  - [start, '\bpanic: ', go_after_panic]
+  - [start, 'http: panic serving', go_goroutine]
+  - [start, '^fatal error: ', go_after_panic]
+  - [go_after_panic, '^\s+panic: ', go_after_panic]
+  - [[go_after_panic, go_after_signal, go_frame_line1], '^$', go_goroutine]
+  - [go_after_panic, '^\[signal ', go_after_signal]
+  - [go_goroutine, '^goroutine \d+ \[[^\]]+\]:$', go_frame_line1]
+  - [go_frame_line1, '^(?:[^\s.:]+\.)*[^\s.():]+\(|^created by ', go_frame_line2]
+  - [go_frame_line2, '^\s', go_frame_line1]
+  - [go_frame_line1, '^exit status \d+$', start]
+
+exception:
+  pick: first
+  patterns:
+    - {pattern: '^\s*panic: (?P<message>runtime error: .+?)(?: \[recovered\])?$', type: 'runtime error'}
+    - {pattern: '^\s*panic: (?P<message>.+?)(?: \[recovered\])?$', type: panic}
+    - {pattern: '^fatal error: (?P<message>.+)$', type: 'fatal error'}
+    - {pattern: 'http: panic serving [^:]+: (?P<message>.+)$', type: panic}
+
+frames:
+  pick: first                     # first frame below "goroutine N [running]:" is where it panicked
+  patterns:
+    - '^(?P<func>\S+)\([^\n]*\)\n\s+(?P<file>\S+?\.go):(?P<line>\d+)'   # main.(*Server).handle(0x0, …)
+library_frames: ['^runtime\.', '^panic\(', '^net/http\.', '^testing\.', '[/\\]go[/\\]src[/\\]', '/usr/local/go/', '[/\\]pkg[/\\]mod[/\\]', '[/\\]vendor[/\\]']
+
+kinds:
+  infra:
+    messages: ['runtime: out of memory', 'cannot allocate memory', 'too many open files', 'connection refused',
+               'i/o timeout', 'context deadline exceeded', 'no such host', 'broken pipe', 'connection reset by peer',
+               'TLS handshake', 'x509: ', 'no space left on device', 'dial tcp']
+  code:
+    messages: ['nil pointer dereference', 'index out of range', 'slice bounds out of range', 'assignment to entry in nil map',
+               'integer divide by zero', 'concurrent map (writes|read and map write|iteration and map write)',
+               'interface conversion', 'all goroutines are asleep - deadlock', 'close of closed channel', 'close of nil channel',
+               'send on closed channel', 'makeslice: len out of range', 'unreachable', 'not implemented']

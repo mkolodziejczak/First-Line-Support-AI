@@ -1,0 +1,58 @@
+# Language-neutral message patterns, for events with no stack trace. Checked in order;
+# the first match wins. `levels` limits a pattern to lines logged at those levels
+# (null = no level found); omitted = any level. A pattern without `kind` gives a verdict but
+# leaves the code/infra call open: the event goes to the judge with that as a hint.
+language: common
+
+patterns:
+  - id: out-of-memory
+    match: 'OutOfMemoryError|\bMemoryError\b|out of memory|OOMKilled|memory allocation of \d+ bytes failed|Cannot allocate memory|heap out of memory|GC overhead limit'
+    verdict: error
+    kind: infra
+  - id: disk-full
+    match: 'No space left on device|ENOSPC|\bdisk (is )?full\b|DiskFull|Read-only file system'
+    verdict: error
+    kind: infra
+  - id: too-many-files
+    match: 'Too many open files|EMFILE|os error 24'
+    verdict: error
+    kind: infra
+  - id: connection
+    match: 'Connection refused|ECONNREFUSED|ConnectionRefused|ECONNRESET|Connection reset by peer|[Bb]roken pipe|EPIPE|EHOSTUNREACH|No route to host|could not connect to|failed to connect|[Cc]an.t connect to|dial tcp .*: connect'
+    levels: [error, critical]
+    verdict: error
+    kind: infra
+  - id: timeout
+    match: '\btimed? ?out\b|ETIMEDOUT|deadline exceeded|DEADLINE_EXCEEDED|TimeoutException|ReadTimeout|ConnectTimeout|SocketTimeout|i/o timeout'
+    levels: [error, critical]
+    verdict: error
+    kind: infra
+  - id: dns
+    match: 'ENOTFOUND|EAI_AGAIN|getaddrinfo|no such host|Name or service not known|UnknownHostException|Temporary failure in name resolution|failed to lookup address'
+    levels: [error, critical]
+    verdict: error
+    kind: infra
+  - id: tls
+    match: 'certificate (has expired|verify failed)|CERT_HAS_EXPIRED|SSLHandshakeException|x509: certificate|self[- ]signed certificate|TLS handshake (timeout|error)'
+    levels: [error, critical]
+    verdict: error
+    kind: infra
+  - id: upstream-unavailable
+    match: '\b50[234]\b.*(upstream|gateway|backend|service)|(upstream|gateway|backend|service).*\b50[234]\b|Service Unavailable|Bad Gateway'
+    levels: [error, critical]
+    verdict: error
+    kind: infra
+  - id: native-crash
+    match: 'Segmentation fault|SIGSEGV|SIGABRT|core dumped|double free|stack smashing detected'
+    verdict: error              # code or infra: the judge decides
+  - id: deprecation
+    match: 'DeprecationWarning|PendingDeprecationWarning|\[DEP\d{4}\]|\bdeprecated\b|will be removed in'
+    levels: [warning, info, debug, null]
+    verdict: warning
+  - id: retry-recovered
+    match: '(succeeded|recovered|ok) after \d+ (retries|attempts)|retry (succeeded|ok)'
+    verdict: warning
+  - id: slow
+    match: '\bslow (query|request|response)\b|took \d+ ?ms.*threshold|exceeded .*(latency|threshold)'
+    levels: [warning, info, null]
+    verdict: warning

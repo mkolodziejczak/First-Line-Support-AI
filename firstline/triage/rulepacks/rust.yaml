@@ -1,0 +1,45 @@
+# Rust panics (both message formats), RUST_BACKTRACE output, and anyhow/eyre-style
+# `Error: … Caused by:` chains from `fn main() -> Result`. Not covered by the Google plugin.
+language: rust
+
+trace:
+  - [start, '^thread ''[^'']*'' panicked at .*:\d+:\d+:$', rust_panic_msg]   # Rust >= 1.73: message on next line
+  - [start, '^thread ''[^'']*'' panicked at ', rust_panic]                  # older: message inline
+  - [rust_panic_msg, '.', rust_panic]
+  - [rust_panic, '^note: ', rust_panic]
+  - [[rust_panic, rust_error, rust_causes], '^(?:stack backtrace|Stack backtrace):$', rust_bt]
+  - [rust_bt, '^\s+\d+:\s', rust_bt]
+  - [rust_bt, '^\s+at ', rust_bt]
+  - [rust_bt, '^note: ', rust_bt]
+  - [start, '^Error: ', rust_error]
+  - [rust_error, '^\s*$', rust_error]
+  - [rust_error, '^Caused by:$', rust_causes]
+  - [rust_causes, '^\s+(?:\d+: )?\S', rust_causes]
+  - [rust_causes, '^\s*$', rust_causes]
+
+exception:
+  pick: first
+  patterns:
+    - {pattern: '^thread ''[^'']*'' panicked at [^\n]*:\d+:\d+:\n(?P<message>[^\n]+)', type: panic}
+    - {pattern: '^thread ''[^'']*'' panicked at ''(?P<message>[^\n]*)'', ', type: panic}
+    - {pattern: '^Error: (?P<message>.+)$', type: Error}
+
+frames:
+  pick: first
+  patterns:
+    - '^thread ''[^'']*'' panicked at (?:''[^\n]*'', )?(?P<file>[^\s:]+\.rs):(?P<line>\d+):\d+'
+    - '^\s+\d+: (?P<func>\S+)\n\s+at (?P<file>[^\s:]+\.rs):(?P<line>\d+)'
+library_frames: ['^/rustc/', '[/\\]\.cargo[/\\]registry', '^std::', '^core::', '^alloc::', '^tokio::', '^futures', 'rust_begin_unwind', '^<']
+
+kinds:
+  infra:
+    messages: ['ConnectionRefused', 'Connection refused', 'os error 111', 'TimedOut', 'timed out', 'os error 110',
+               'ConnectionReset', 'os error 104', 'No space left on device', 'os error 28', 'memory allocation of \d+ bytes failed',
+               'Too many open files', 'os error 24', 'dns error', 'failed to lookup address', 'error trying to connect',
+               'PoolTimedOut', 'broken pipe']
+  code:
+    messages: ['called `Option::unwrap\(\)` on a `None` value', 'called `Result::unwrap\(\)` on an `Err` value',
+               'index out of bounds', 'attempt to (add|subtract|multiply|divide|negate|shift left|shift right) with overflow',
+               'attempt to (divide|calculate the remainder) (by|with a divisor of) zero', 'already (mutably )?borrowed',
+               'byte index \d+ is (not a char boundary|out of bounds)', 'not yet implemented', 'not implemented',
+               'entered unreachable code', 'assertion (`left == right` )?failed', 'slice index starts at', 'range end index']

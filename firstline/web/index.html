@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>firstline</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="bar">
+    <div class="brand"><span class="mark" aria-hidden="true"></span>firstline</div>
+    <nav class="switch" aria-label="View">
+      <button type="button" data-view="console" aria-pressed="true">Console</button>
+      <button type="button" data-view="inbox" aria-pressed="false">Inbox <span class="count" id="unreadBadge" hidden>0</span></button>
+    </nav>
+    <div class="health" id="health" aria-live="polite"></div>
+  </header>
+
+  <section class="track" id="track" aria-label="Pipeline"></section>
+
+  <main id="main">
+    <div class="console" id="consoleView">
+      <section class="board-area" aria-labelledby="boardTitle">
+        <div class="area-head">
+          <h2 id="boardTitle">Tickets</h2>
+          <label class="toggle"><input type="checkbox" id="showClosed"> Show closed</label>
+        </div>
+        <div class="board" id="board"></div>
+      </section>
+
+      <aside class="rail" aria-label="Live activity">
+        <section class="pane logs-pane" aria-labelledby="logsTitle">
+          <div class="pane-head">
+            <h2 id="logsTitle">Live logs</h2>
+            <div class="controls">
+              <div class="seg" role="group" aria-label="Show">
+                <button type="button" data-lf="" aria-pressed="true">All</button>
+                <button type="button" data-lf="problems" aria-pressed="false">Problems</button>
+                <button type="button" data-lf="error" aria-pressed="false">Errors</button>
+              </div>
+              <select id="logProject" aria-label="Project"><option value="">All projects</option></select>
+              <button type="button" class="quiet" id="logPause" aria-pressed="false">Pause</button>
+            </div>
+          </div>
+          <div class="stream" id="logList" tabindex="0" aria-label="Log lines"></div>
+          <button type="button" class="jump" id="logJump" hidden>New lines below</button>
+        </section>
+
+        <section class="pane triage-pane" aria-labelledby="triageTitle">
+          <div class="pane-head">
+            <h2 id="triageTitle">How lines were decided <span class="sub" id="triageMeta"></span></h2>
+            <div class="seg" role="group" aria-label="Show">
+              <button type="button" data-df="notable" aria-pressed="true">Worth a look</button>
+              <button type="button" data-df="all" aria-pressed="false">All</button>
+            </div>
+          </div>
+          <div class="stream" id="triageList"></div>
+        </section>
+      </aside>
+    </div>
+
+    <div class="inbox" id="inboxView" hidden>
+      <section class="threads" aria-labelledby="inboxTitle">
+        <div class="pane-head">
+          <h2 id="inboxTitle">Inbox</h2>
+          <div class="seg" role="group" aria-label="Filter">
+            <button type="button" data-tf="all" aria-pressed="true">All</button>
+            <button type="button" data-tf="unread" aria-pressed="false">Unread</button>
+            <button type="button" data-tf="archived" aria-pressed="false">Archived</button>
+          </div>
+        </div>
+        <div class="thread-list" id="threadList" role="list"></div>
+        <div class="memory-link">
+          <label for="memProject">Project memory</label>
+          <select id="memProject"><option value="">Choose a project…</option></select>
+        </div>
+      </section>
+
+      <section class="reader" id="reader" aria-live="polite">
+        <div class="reader-empty" id="readerEmpty">
+          <h2>Pick a message</h2>
+          <p>Every message is one ticket: what happened, what the agent did about it, and a place to ask it questions.</p>
+        </div>
+        <div class="reader-head" id="threadHead" hidden></div>
+        <div class="conversation" id="threadBody" hidden></div>
+        <form class="composer" id="composer" hidden>
+          <div class="suggest" id="suggest"></div>
+          <div class="compose-row">
+            <label class="sr" for="composerText">Message to the project agent</label>
+            <textarea id="composerText" rows="2" placeholder="Ask the agent about this ticket"></textarea>
+            <button type="submit" class="primary" id="composerSend">Send</button>
+          </div>
+          <p class="hint">Enter sends, Shift+Enter starts a new line. The agent can read the code but never changes it.</p>
+        </form>
+      </section>
+    </div>
+  </main>
+
+  <div class="scrim" id="scrim" hidden></div>
+
+  <aside class="sheet" id="drawer" role="dialog" aria-modal="true" aria-labelledby="dTitle" hidden>
+    <header class="sheet-head">
+      <div class="sheet-title">
+        <p class="sheet-meta" id="dMeta"></p>
+        <h2 id="dTitle"></h2>
+      </div>
+      <button type="button" class="icon" id="dClose" aria-label="Close ticket">✕</button>
+    </header>
+    <ol class="lifecycle" id="dLife" aria-label="Progress"></ol>
+    <div class="sheet-actions" id="dActions"></div>
+    <nav class="tabs" id="dTabs" role="tablist">
+      <button type="button" role="tab" data-tab="overview" aria-selected="true">Overview</button>
+      <button type="button" role="tab" data-tab="report" aria-selected="false">Report</button>
+      <button type="button" role="tab" data-tab="diff" aria-selected="false">Changes</button>
+      <button type="button" role="tab" data-tab="agent" aria-selected="false">Agent log</button>
+      <button type="button" role="tab" data-tab="timeline" aria-selected="false">Timeline</button>
+    </nav>
+    <div class="sheet-body" id="dBody" role="tabpanel"></div>
+  </aside>
+
+  <aside class="sheet" id="memDrawer" role="dialog" aria-modal="true" aria-labelledby="memTitle" hidden>
+    <header class="sheet-head">
+      <div class="sheet-title">
+        <p class="sheet-meta">What the agents know about this project</p>
+        <h2 id="memTitle"></h2>
+      </div>
+      <button type="button" class="icon" id="memClose" aria-label="Close project memory">✕</button>
+    </header>
+    <nav class="tabs" id="memTabs" role="tablist">
+      <button type="button" role="tab" data-f="MEMORY.md" aria-selected="true">Learnings and notes</button>
+      <button type="button" role="tab" data-f="INDEX.md" aria-selected="false">Every ticket</button>
+    </nav>
+    <div class="sheet-body prose" id="memBody" role="tabpanel"></div>
+  </aside>
+
+  <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+
+  <script src="/static/app.js" type="module"></script>
+</body>
+</html>

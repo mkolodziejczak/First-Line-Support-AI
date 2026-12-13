@@ -1,0 +1,42 @@
+# Node.js / TypeScript / JavaScript. V8 traces use the same "    at …" shape as the JVM,
+# so the trace machine is java.yaml's; frames and categories are Node's own.
+language: node
+trace_from: java
+# Extra: the source excerpt Node prints above an uncaught error
+#   /app/dist/server.js:42
+#       throw new Error("boom");
+#       ^
+#   (blank)
+#   Error: boom
+trace:
+  - [start, '^(?:file://)?\S+\.[cm]?[jt]sx?:\d+$', node_src]
+  - [node_src, '.', node_code]
+  - [node_code, '^\s*\^+\s*$', node_caret]
+  - [node_caret, '^\s*$', node_caret]
+  - [node_caret, '(?:Error|Exception)\b', java_after]
+  - [start, '^(?:\(node:\d+\) )?\[?UnhandledPromiseRejection', java_after]
+
+exception:
+  pick: first
+  patterns:
+    - '^(?:Uncaught )?(?:\[)?(?P<type>(?:[A-Z][\w$]*)?(?:Error|Exception|Rejection))(?: \[(?P<code>[A-Z_0-9]+)\])?\]?: (?P<message>.*)$'
+
+frames:
+  pick: first
+  patterns:
+    - '^\s+at (?:async )?(?:(?P<func>[^\s(][^(]*?) \()?(?:file://)?(?P<file>[^()\s]+?\.[cm]?[jt]sx?):(?P<line>\d+):\d+\)?\s*$'
+    - '^\s+at (?:async )?(?:(?P<func>[^\s(][^(]*?) \()?(?P<file>node:[\w/]+):(?P<line>\d+):\d+\)?\s*$'   # Node internals
+library_frames: ['node_modules', '^node:', '[/\\]internal[/\\]', '<anonymous>']
+
+kinds:
+  infra:
+    types: [TimeoutError, AbortError, FetchError, MongoNetworkError, MongoServerSelectionError, SequelizeConnectionError,
+            SequelizeConnectionRefusedError, PrismaClientInitializationError, RedisConnectionError, KafkaJSConnectionError,
+            '.*Timeout(Error)?']
+    messages: [ECONNREFUSED, ECONNRESET, ETIMEDOUT, ENOTFOUND, EAI_AGAIN, EPIPE, EHOSTUNREACH, ENETUNREACH, ENOSPC, EMFILE,
+               ECONNABORTED, 'socket hang up', 'heap out of memory', 'getaddrinfo', 'Connection terminated unexpectedly',
+               'certificate has expired', 'self[- ]signed certificate', 'UNABLE_TO_VERIFY_LEAF_SIGNATURE', 'fetch failed']
+  code:
+    types: [TypeError, ReferenceError, RangeError, SyntaxError, URIError, EvalError, AssertionError, ZodError, ValidationError]
+    messages: ['Cannot read propert(y|ies) of (undefined|null)', 'is not a function', 'is not defined', 'is not iterable',
+               'Unexpected token', 'Maximum call stack size exceeded', 'ERR_ASSERTION', 'ERR_INVALID_ARG_TYPE']
